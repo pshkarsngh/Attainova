@@ -1,0 +1,79 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: marks
+      POSTGRES_USER: marks
+      POSTGRES_PASSWORD: marks
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marks -d marks"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      DATABASE_URL: postgresql+psycopg://marks:marks@postgres:5432/marks
+      REDIS_URL: redis://redis:6379/0
+      QUEUE_NAME: default
+      JWT_SECRET: change-this-jwt-secret-before-real-use
+      QR_SIGNING_SECRET: change-this-qr-secret-before-real-use
+      CORS_ORIGINS: http://localhost:5173
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/storage:/app/storage
+      - ./backend/models:/app/models
+      - ./backend/data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+    command: python -m app.worker
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      DATABASE_URL: postgresql+psycopg://marks:marks@postgres:5432/marks
+      REDIS_URL: redis://redis:6379/0
+      QUEUE_NAME: default
+      JWT_SECRET: change-this-jwt-secret-before-real-use
+      QR_SIGNING_SECRET: change-this-qr-secret-before-real-use
+    volumes:
+      - ./backend/storage:/app/storage
+      - ./backend/models:/app/models
+      - ./backend/data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
