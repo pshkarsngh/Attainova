@@ -54,11 +54,16 @@ def _decimal(value: object, label: str) -> Decimal:
     return number
 
 
-def _roundup_decimal(number: Decimal) -> float:
-    """Excel ROUNDUP(number, 2) for a Decimal value, returned as float."""
+def _roundup(number: Decimal) -> Decimal:
+    """Excel ROUNDUP(number, 2) for a Decimal value."""
     with localcontext() as ctx:
         ctx.prec = max(28, len(number.as_tuple().digits) + 2)
-        return float(number.quantize(_TWO_PLACES, rounding=ROUND_UP))
+        return number.quantize(_TWO_PLACES, rounding=ROUND_UP)
+
+
+def _roundup_decimal(number: Decimal) -> float:
+    """Excel ROUNDUP(number, 2) for a Decimal value, returned as float."""
+    return float(_roundup(number))
 
 
 @dataclass(frozen=True, slots=True)
@@ -384,7 +389,7 @@ def _po_branch(
 ) -> float:
     total_mapping = sum((_decimal(level, "mapping_level") for level in mapping_levels), Decimal(0))
     contributions = [
-        _roundup_decimal(
+        _roundup(
             _decimal(co_level, "co_level") * _decimal(mapping_level, "mapping_level") / _THREE
         )
         for co_level, mapping_level in zip(co_levels, mapping_levels)
@@ -392,7 +397,9 @@ def _po_branch(
     if total_mapping <= 0:
         return 0.0
     normalized_percent = sum(contributions, Decimal(0)) / total_mapping * _HUNDRED
-    return _roundup_decimal(normalized_percent * mapping_average / _HUNDRED)
+    return _roundup_decimal(
+        normalized_percent * _decimal(mapping_average, "mapping_average") / _HUNDRED
+    )
 
 
 def po_attainment(

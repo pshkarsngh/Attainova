@@ -130,14 +130,26 @@ Services:
 
 Before real use, replace `JWT_SECRET` and `QR_SIGNING_SECRET` in environment/compose config.
 
-## 9. What is not implemented yet
+## 9. MVP production flow endpoints
 
-- Admin/teacher/student CRUD endpoints beyond auth and health
-- Marksheet template generation endpoints
-- Upload, QR validation, and OCR pipeline (worker task placeholder exists)
-- Calculation engine and attainment reports
-- Excel/PDF export
+The production build now includes the first end-to-end flow:
+
+- `POST /api/v1/admin/programs`, `/subjects`, `/users`, `/course-offerings`, `/enrollments`, `/course-outcomes`, `/program-outcomes`, `/co-po-map`, `/attainment-config`
+- `POST /api/v1/teacher/exams`, `/teacher/exams/{id}/questions`, `/teacher/exams/{id}/publish`, `/teacher/exams/{id}/generate-templates`
+- `GET /api/v1/student/exams`, `/student/marksheets/{exam_id}`
+- `POST /api/v1/submissions/upload` with `Idempotency-Key`
+- `GET /api/v1/submissions/{id}/status`
+- `GET /api/v1/teacher/subjects/{id}/marks`, `/calculation-runs`, `POST /export-excel`
+
+OCR processing is handled by the RQ worker task `app.tasks.ocr.process_submission`. The worker fails closed when the model artifact is unavailable or confidence is low.
+
+## 10. What is not implemented yet
+
+- Full student result/dashboard endpoints
+- Full calculation-run API that writes all CO/PO attainment tables
+- PDF export and reference-workbook exact export layout
 - React frontend
-- Rate limiting middleware (Redis is wired; enforcement still needed)
+- Model training/activation UI and checksum enforcement in OCR worker
+- Load-test harness committed to the repo
 
-These are planned for M2 onward per [ARCHITECTURE.md](./ARCHITECTURE.md) and [TRD_API.md](./TRD_API.md).
+These are the next M2/M3 items per [ARCHITECTURE.md](./ARCHITECTURE.md) and [TRD_API.md](./TRD_API.md).
